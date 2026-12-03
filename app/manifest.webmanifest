@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Gaia Blue Explorer",
+  "short_name": "Gaia Blue",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#081725",
+  "background_color": "#081725",
+  "icons": [
+    {
+      "src": "./gaia-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
