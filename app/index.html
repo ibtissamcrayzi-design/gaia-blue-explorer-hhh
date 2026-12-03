@@ -40,6 +40,12 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:.88rem}th,td
 </div>
 <svg id="plot" viewBox="0 0 660 400" role="img"></svg>
 <p id="plot-note" class="muted"></p>
+<div id="section-view" hidden>
+<h2>Current section</h2>
+<label>Velocity component<select id="section-component"><option value="u">Eastward velocity</option><option value="v">Northward velocity</option></select></label>
+<svg id="current-section" viewBox="0 0 660 295" role="img" aria-label="Velocity by UTC and bin depth"></svg>
+<p id="section-note" class="muted"></p>
+</div>
 </section>
 <section class="panel"><h2>File summary</h2><dl id="metadata"></dl></section>
 </div>
@@ -385,6 +391,54 @@ function analysisTable(rows) {
     for(const text of columns)row.insertCell().textContent=text;
   }
 }
+
+function drawCurrentSection(rows) {
+  const panel=get('current-section');
+  panel.replaceChildren();
+  const component=get('section-component').value;
+  const limit=rows.reduce((max,row)=>Math.max(max,Math.abs(row[component])),0);
+  let minTime=Infinity,maxTime=-Infinity,minDepth=Infinity,maxDepth=-Infinity;
+  for(const row of rows){
+    const time=Date.parse(row.utc);
+    minTime=Math.min(minTime,time);maxTime=Math.max(maxTime,time);
+    minDepth=Math.min(minDepth,row.z);maxDepth=Math.max(maxDepth,row.z);
+  }
+  const add=(name,attrs,text)=>{
+    const node=document.createElementNS(svgNS,name);
+    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+    if(text!==undefined)node.textContent=text;
+    panel.append(node);
+  };
+  const x=time=>minTime===maxTime?330:90+(time-minTime)/(maxTime-minTime)*520;
+  const y=depth=>minDepth===maxDepth?135:24+(depth-minDepth)/(maxDepth-minDepth)*215;
+  const axis=(at,vertical)=>add('path',{class:'axis',d:vertical?'M'+at+' 24v215':'M90 '+at+'h520'});
+  const selected=Date.parse(get('ensemble').value);
+  for(let i=0;i<=4;i++){
+    const depth=minDepth+(maxDepth-minDepth)*i/4;
+    if(minDepth!==maxDepth||i===0){
+      axis(y(depth),false);
+      add('text',{x:80,y:y(depth)+4,'text-anchor':'end'},depth.toFixed(1)+' m');
+    }
+    const time=minTime+(maxTime-minTime)*i/4;
+    if(minTime!==maxTime||i===0){
+      axis(x(time),true);
+      add('text',{x:x(time),y:260,'text-anchor':'middle'},new Date(time).toISOString().slice(11,19));
+    }
+  }
+  add('path',{d:'M'+x(selected)+' 16v229',stroke:'var(--text)','stroke-dasharray':'4 4',fill:'none'});
+  const ordered=[...rows].sort((a,b)=>a.utc.localeCompare(b.utc)||a.z-b.z);
+  const step=Math.ceil(ordered.length/7500);
+  for(let i=0;i<ordered.length;i+=step){
+    const row=ordered[i],value=row[component];
+    const opacity=limit===0?.35:.22+.78*Math.abs(value)/limit;
+    add('rect',{x:x(Date.parse(row.utc))-2.5,y:y(row.z)-2.5,width:5,height:5,
+      fill:value<0?'#ffd187':value>0?'#83edf0':'#adc6d6',opacity,
+      stroke:row.issues.length?'#eef8ff':'none','stroke-width':.8});
+  }
+  add('text',{x:350,y:284,'text-anchor':'middle'},'UTC · '+new Date(minTime).toISOString().slice(0,10)+' to '+new Date(maxTime).toISOString().slice(0,10));
+  get('section-note').textContent=(component==='u'?'Eastward':'Northward')+' component · amber negative, cyan positive, gray zero · symmetric scale ±'+limit.toPrecision(3)+' m/s · outlines mark flagged bins.'+(step>1?' Display samples every '+step+' records; the CSV includes every bin.':'');
+}
+
 function refreshReview(){
   const ctd=typeof rawReview==='string';
   const limitA=get(ctd?'temp-limit':'percent-limit').valueAsNumber,limitB=get(ctd?'pressure-limit':'error-limit').valueAsNumber;
@@ -404,6 +458,7 @@ function refreshReview(){
       if(Number.isFinite(r.ev)&&Math.abs(r.ev)>limitB)issues.push('Error velocity above threshold');
       return {...r,issues,state:issues.length?'Flagged':Number.isFinite(r.pg)&&Number.isFinite(r.ev)?'Within configured limits':'Incomplete diagnostics'};
     });
+    drawCurrentSection(rows);
     const trace=rows.filter(r=>r.utc===get('ensemble').value).sort((a,b)=>a.z-b.z);
     const flagged=rows.filter(r=>r.issues.length).length, incomplete=rows.filter(r=>r.state==='Incomplete diagnostics').length;
     get('analysis-summary').textContent=rows.length+' section bins · '+flagged+' flagged · '+incomplete+' with incomplete diagnostics. First 100 bins of the selected profile shown.';
@@ -418,6 +473,7 @@ function refreshReview(){
 async function openThesisFile(file){
   const request=++analysisVersion;
   get('analysis').hidden=true;
+  get('section-view').hidden=true;
   rawReview=undefined; imported=undefined;
   if(!file||!/\.csv$/i.test(file.name)){
     await loadFile(file);
@@ -434,6 +490,7 @@ async function openThesisFile(file){
       const data=adcpImport(await file.text());
       if(request!==analysisVersion)return;
       imported=data;
+      get('section-view').hidden=false;
       get('series-control').hidden=true;get('gap-control').hidden=true;get('qc').hidden=true;
       const picker=get('ensemble');picker.replaceChildren();
       for(const date of [...new Set(data.rows.map(r=>r.utc))].sort()){
@@ -453,7 +510,7 @@ async function openThesisFile(file){
   get('analysis').hidden=false;
   refreshReview();
 }
-for(const id of ['temp-limit','pressure-limit','percent-limit','error-limit','ensemble'])get(id).addEventListener('change',refreshReview);
+for(const id of ['temp-limit','pressure-limit','percent-limit','error-limit','ensemble','section-component'])get(id).addEventListener('change',refreshReview);
 get('analysis-export').addEventListener('click',()=>{
   const csv=reviewRows.map(row=>row.map(csvCell).join(',')).join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
