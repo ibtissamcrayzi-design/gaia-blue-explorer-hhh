@@ -19,17 +19,31 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:.88rem}th,td
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#081725">
+<style>
+:root{color-scheme:dark;--bg:#0b1521;--panel:#101e2d;--edge:#283b4d;--text:#edf5fb;--muted:#a9bdcd;--cyan:#76e3df;--amber:#f7ce88}
+body{background:var(--bg)}header{background:#0d1926}header>div{max-width:1500px;padding:13px 24px;align-items:center}.brand{display:flex;align-items:center;gap:12px}.brand img{width:37px;height:37px}.brand small{display:block}.header-info{color:var(--muted);font-size:.84rem}
+.app-shell{display:grid;grid-template-columns:220px minmax(0,1fr);max-width:1500px;margin:auto}.rail{border-right:1px solid var(--edge);padding:24px 14px;min-width:0}.rail-label{color:var(--muted);font-size:.77rem;margin:0 10px 12px}.rail nav{display:grid;gap:6px}.rail button{text-align:left;padding:11px 12px;background:transparent;border-color:transparent}.rail button[aria-current="page"]{background:#193840;border-color:#37636b;color:var(--cyan)}.rail a{color:var(--muted);display:block;margin:20px 11px;font-size:.84rem}
+main{width:100%;max-width:none;padding:26px 26px 48px}.workhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.workhead h1{margin-bottom:4px}.dataset-badge{border:1px solid #47717a;background:#173940;color:#adf2ec;border-radius:20px;padding:4px 11px;font-size:.8rem;margin-top:8px}.panel{padding:16px;border-radius:12px}.import-panel{padding:14px 16px}.file-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.file-actions label{background:var(--cyan);color:#082626;border-radius:8px;font-weight:650;padding:8px 13px;cursor:pointer}.file-actions label:focus-within{outline:2px solid white;outline-offset:3px}.file-actions input{position:absolute;width:1px;height:1px;opacity:0}.import-panel p{margin:8px 0 0}.grid{grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr);gap:14px}.grid .panel:first-child{min-width:0}.tabs-title{font-size:.8rem;color:var(--muted)}.pressure-panel p{margin:0}.pressure-panel svg{margin:4px 0}.controls{gap:12px}.controls label{font-size:.85rem}.controls input{max-width:132px}.controls select{max-width:100%}#analysis table{margin-top:12px}#analysis td button{padding:4px 9px}.summary{color:var(--cyan);margin:12px 0}
+#scan-detail{margin:10px 0 0}#scan-detail strong{color:var(--amber)}
+@media(max-width:950px){.app-shell{grid-template-columns:178px minmax(0,1fr)}main{padding:18px}.grid{grid-template-columns:1fr}}
+@media(max-width:660px){.app-shell{display:block}.rail{border-right:0;border-bottom:1px solid var(--edge);padding:8px 12px}.rail nav{display:flex;flex-wrap:wrap}.rail-label,.rail a{display:none}main{padding:14px}header>div{padding:11px 14px}.panel{padding:12px}table{font-size:.8rem}}
+</style>
 </head>
 <body>
-<header><div><strong>Gaia Blue Explorer</strong><span class="muted">Thesis analysis preview</span></div></header>
+<header><div><div class="brand"><img src="./gaia-icon.svg" alt=""><div><strong>Gaia Blue Explorer</strong><small>Oceanographic research workspace</small></div></div><div class="header-info">Browser-local processing</div></div></header>
+<div class="app-shell">
+<aside class="rail" aria-label="Workspaces">
+<p class="rail-label">Survey analysis</p>
+<nav><button type="button" data-workspace="ctd" aria-current="page">CTD cast review</button><button type="button" data-workspace="adcp">VM-ADCP currents</button><button type="button" data-workspace="nav">Vessel navigation</button></nav>
+<a href="https://github.com/ibtissamcrayzi-design/gaia-blue-explorer-hhh/tree/main/app">User guide ↗</a>
+</aside>
 <main>
-<h1>Survey data explorer</h1>
-<p class="muted">Analyze Sea-Bird CTD casts and review documented earth-frame VM-ADCP exports. Files are read in this browser.</p>
-<section class="panel" aria-labelledby="open-title">
-<h2 id="open-title">Open a survey file</h2>
-<label>CTD cast (.cnv), VM-ADCP export (.csv), or navigation log (.N1R)<input id="file" type="file" accept=".cnv,.CNV,.n1r,.N1R,.csv"></label>
-<p id="status" role="status" class="muted">Choose a file to begin.</p>
+<div class="workhead"><div><h1 id="workspace-name">CTD cast review</h1><p id="workspace-purpose" class="muted">Inspect cast stages, compare sensors, and review flagged scans.</p></div><span class="dataset-badge" id="dataset-kind">Synthetic demonstration</span></div>
+<section class="panel import-panel" aria-label="Survey file">
+<div class="file-actions"><label id="file-label"><span id="file-caption">Open CTD cast</span><input id="file" type="file" accept=".cnv"></label><button id="demo-file" type="button">Load demonstration</button></div>
+<p id="status" role="status" class="muted">Loading the demonstration…</p>
 </section>
+<section class="panel pressure-panel" id="pressure-panel" hidden aria-labelledby="pressure-title"><h2 id="pressure-title">Cast pressure and review interval</h2><p class="muted">The tinted band marks the proposed downcast. Select Inspect in the review table to locate a flagged scan.</p><svg id="pressure-chart" viewBox="0 0 660 182" role="img" aria-label="CTD pressure by scan sequence"></svg><p id="scan-detail" aria-live="polite"></p></section>
 <div id="result" hidden>
 <div class="grid">
 <section class="panel" aria-labelledby="view-title">
@@ -70,6 +84,7 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:.88rem}th,td
 <table><thead><tr><th scope="col">Record</th><th scope="col">Evidence</th><th scope="col">Review</th></tr></thead><tbody id="analysis-rows"></tbody></table>
 </section>
 </main>
+</div>
 <script>
 'use strict';
 const numeric = value => value === undefined || value.trim() === '' ? NaN : Number(value);
@@ -303,7 +318,7 @@ async function loadFile(file) {
     if(request===version)get('status').textContent=error.message;
   }
 }
-get('file').addEventListener('change',event=>openThesisFile(event.target.files[0]));
+
 get('series').addEventListener('change',drawProfile);
 get('threshold').addEventListener('input',drawTrack);
 get('export').addEventListener('click',()=>{
@@ -451,6 +466,7 @@ function refreshReview(){
     reviewParameters='temperature_difference_C='+limitA+'; pressure_reversal_dbar='+limitB;
     reviewRows=[['Source','Processing header','Screening parameters','Record','Candidate downcast','Pressure (dbar)','Primary temperature (C)','Secondary temperature (C)','Source flag','Screening findings'],...result.rows.map(r=>[reviewFile,result.history,reviewParameters,r.id,r.candidate?'yes':'no',r.pressure??'',r.t0??'',r.t1??'',r.flag??'',r.issues.join('; ')])];
     analysisTable(flagged.slice(0,100).map(r=>[r.id,r.pressure===null?'Pressure unavailable':r.pressure+' dbar',r.issues.join('; ')]));
+    castDetail(result,flagged.slice(0,100));
   } else {
     const rows=imported.rows.map(r=>{
       const issues=[];
@@ -473,6 +489,7 @@ function refreshReview(){
 async function openThesisFile(file){
   const request=++analysisVersion;
   get('analysis').hidden=true;
+  get('pressure-panel').hidden=true;
   get('section-view').hidden=true;
   rawReview=undefined; imported=undefined;
   if(!file||!/\.csv$/i.test(file.name)){
@@ -518,6 +535,126 @@ get('analysis-export').addEventListener('click',()=>{
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+
+const workspaceInfo={
+  ctd:['CTD cast review','Inspect cast stages, compare sensors, and review flagged scans.','Open CTD cast','.cnv'],
+  adcp:['VM-ADCP currents','Inspect depth profiles, east and north currents, and bin quality.','Open ADCP export','.csv'],
+  nav:['Vessel navigation','Inspect the vessel track and review gaps between position fixes.','Open navigation log','.n1r,.N1R']
+};
+let workspace='ctd', currentCast=null, activeScan=null;
+function makeDemo(mode){
+  if(mode==='ctd'){
+    const header=['# name 0 = scan: Scan','# name 1 = prDM: Pressure [dbar]','# name 2 = depSM: Depth [m]','# name 3 = t090C: Temperature [deg C]','# name 4 = t190C: Temperature, secondary [deg C]','# name 5 = sal00: Practical salinity','# name 6 = flag: Flag','# bad_flag = -9.99e-29','*END*'];
+    const scans=Array.from({length:220},(_,i)=>{
+      const depth=i<12?1.4-i*.09:i<139?(i-12)*1.46:i<148?184-(i-139)*.52:179-(i-148)*2.43;
+      const pressure=depth+(i===74?-3.2:0);
+      const temperature=13.1+6.6/(1+Math.exp((depth-43)/10))+.09*Math.sin(i/11);
+      return [i+1,pressure.toFixed(3),depth.toFixed(3),temperature.toFixed(4),(temperature+(i>=48&&i<=53?.18:.009*Math.cos(i))).toFixed(4),(37.4+.9*(1-Math.exp(-depth/80))).toFixed(4),i===102?1:0].join(' ');
+    });
+    return new File([[...header,...scans].join('\n')],'synthetic-cast.cnv');
+  }
+  if(mode==='adcp'){
+    const header=['# GAIA-ADCP-1','# source=Synthetic Gaia Blue walkthrough','# frame=earth','# motion_correction=Synthetic earth-frame fixture','utc,depth_m,east_m_s,north_m_s,percent_good,error_velocity_m_s'];
+    const bins=[];
+    for(let i=0;i<24;i++)for(let j=0;j<20;j++){
+      if(i===9||i===10)continue;
+      const time=new Date(Date.UTC(2026,0,1,10,i*3)).toISOString();
+      bins.push([time,12+j*4,(.34*Math.cos(j/8-i/7)).toFixed(3),(.22*Math.sin(i/7+j/9)).toFixed(3),j>=17?42:90,j>=17?.17:.03].join(','));
+    }
+    return new File([[...header,...bins].join('\n')],'synthetic-section.csv');
+  }
+  const lines=['$GPZDA,120000.00,03,12,2026,,'];
+  for(let i=0;i<60;i++){
+    const s=i*2+(i>=29?24:0);
+    const time='12'+String(Math.floor(s/60)).padStart(2,'0')+String(s%60).padStart(2,'0')+'.00';
+    lines.push('$GPGGA,'+time+','+(4300+i*.013).toFixed(5)+',N,'+(930.1+i*.019+.04*Math.sin(i/8)).toFixed(5).padStart(9,'0')+',E,2');
+  }
+  return new File([lines.join('\n')],'synthetic-track.N1R');
+}
+function pressureOverview(cast){
+  const graph=get('pressure-chart');graph.replaceChildren();
+  const valid=cast.rows.filter(row=>row.pressure!==null&&!row.malformed);
+  if(!valid.length)return;
+  let min=Infinity,max=-Infinity;
+  for(const row of valid){min=Math.min(min,row.pressure);max=Math.max(max,row.pressure);}
+  const x=id=>75+(id-1)/Math.max(1,cast.rows.at(-1).id-1)*549;
+  const y=p=>14+(p-min)/Math.max(.001,max-min)*127;
+  const add=(name,attrs,text)=>{
+    const node=document.createElementNS(svgNS,name);
+    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+    if(text!==undefined)node.textContent=text;
+    graph.append(node);
+  };
+  if(cast.start!==null)add('rect',{x:x(cast.start),y:14,width:Math.max(1,x(cast.end)-x(cast.start)),height:127,fill:'var(--cyan)',opacity:.12});
+  for(let i=0;i<=4;i++){
+    const p=min+(max-min)*i/4;
+    add('path',{class:'axis',d:'M75 '+y(p)+'h549'});
+    add('text',{x:69,y:y(p)+4,'text-anchor':'end'},p.toFixed(1));
+  }
+  const step=Math.ceil(valid.length/4500);
+  add('polyline',{class:'trace',points:valid.filter((_,i)=>i%step===0||i===valid.length-1).map(r=>x(r.id).toFixed(1)+','+y(r.pressure).toFixed(1)).join(' ')});
+  const flagged=valid.filter(r=>r.issues.length);
+  const flagStep=Math.max(1,Math.ceil(flagged.length/600));
+  for(let i=0;i<flagged.length;i+=flagStep){
+    const row=flagged[i];
+    add('circle',{cx:x(row.id),cy:y(row.pressure),r:2.6,fill:'var(--amber)'});
+  }
+  if(activeScan?.pressure!==null&&activeScan?.pressure!==undefined){
+    add('path',{d:'M'+x(activeScan.id)+' 10v136',stroke:'var(--amber)','stroke-dasharray':'4 3'});
+    add('circle',{cx:x(activeScan.id),cy:y(activeScan.pressure),r:5,fill:'var(--amber)'});
+  }
+  add('text',{x:350,y:172,'text-anchor':'middle'},'Record sequence · '+cast.rows.length.toLocaleString()+' records');
+  add('text',{transform:'translate(18 79) rotate(-90)','text-anchor':'middle'},'Pressure (dbar)');
+}
+function castDetail(result,flags){
+  currentCast=result;
+  get('pressure-panel').hidden=false;
+  activeScan=null;
+  get('scan-detail').textContent=flags.length?'Amber marks indicate screened records; display is thinned for large casts.':'No records meet the current screening settings.';
+  pressureOverview(result);
+  for(const [index,element] of [...get('analysis-rows').rows].entries()){
+    const btn=document.createElement('button');btn.type='button';btn.textContent='Inspect';
+    const row=flags[index];
+    btn.setAttribute('aria-label','Inspect record '+row.id);
+    btn.addEventListener('click',()=>{
+      activeScan=row;
+      pressureOverview(result);
+      const label=value=>value===null?'unavailable':value.toFixed(4)+' °C';
+      get('scan-detail').textContent='Record '+row.id+' · primary '+label(row.t0)+' · secondary '+label(row.t1)+' · '+row.issues.join('; ');
+      get('pressure-panel').scrollIntoView({block:'nearest'});
+    });
+    element.cells[0].append(' ',btn);
+  }
+}
+function selectWorkspace(mode){
+  workspace=mode;
+  const [name,purpose,caption,accept]=workspaceInfo[mode];
+  get('workspace-name').textContent=name;get('workspace-purpose').textContent=purpose;
+  get('file-caption').textContent=caption;get('file').accept=accept;
+  for(const btn of document.querySelectorAll('[data-workspace]')){
+    if(btn.dataset.workspace===mode)btn.setAttribute('aria-current','page');
+    else btn.removeAttribute('aria-current');
+  }
+}
+function loadDemo(){
+  get('file').value='';
+  get('dataset-kind').textContent='Synthetic demonstration';
+  return openThesisFile(makeDemo(workspace));
+}
+for(const btn of document.querySelectorAll('[data-workspace]')){
+  btn.addEventListener('click',()=>{selectWorkspace(btn.dataset.workspace);loadDemo();});
+}
+get('demo-file').addEventListener('click',loadDemo);
+get('file').addEventListener('change',event=>{
+  const file=event.target.files[0];
+  if(!file)return;
+  const mode=/\.cnv$/i.test(file.name)?'ctd':/\.csv$/i.test(file.name)?'adcp':/\.n1r$/i.test(file.name)?'nav':workspace;
+  selectWorkspace(mode);
+  get('dataset-kind').textContent='User file · local';
+  openThesisFile(file);
+});
+loadDemo();
 
 </script>
 </body>
