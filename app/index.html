@@ -17,15 +17,17 @@ svg{display:block;width:100%;height:auto;margin-top:12px}svg text{fill:var(--mut
 table{width:100%;text-align:left;border-collapse:collapse;font-size:.88rem}th,td{padding:7px;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}dl{display:grid;gap:5px;margin:0}dt{color:var(--muted)}dd{margin:0 0 7px}.warning{color:var(--amber)}
 [hidden]{display:none!important}@media(max-width:720px){.grid{grid-template-columns:1fr}}
 </style>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#081725">
 </head>
 <body>
-<header><div><strong>Gaia Blue Explorer</strong><span class="muted">Thesis test version 0.1</span></div></header>
+<header><div><strong>Gaia Blue Explorer</strong><span class="muted">Thesis analysis preview</span></div></header>
 <main>
 <h1>Survey data explorer</h1>
-<p class="muted">View Sea-Bird CTD casts and vessel navigation records. Files are read in this browser.</p>
+<p class="muted">Analyze Sea-Bird CTD casts and review documented earth-frame VM-ADCP exports. Files are read in this browser.</p>
 <section class="panel" aria-labelledby="open-title">
 <h2 id="open-title">Open a survey file</h2>
-<label>CTD profile (.cnv) or navigation log (.N1R)<input id="file" type="file" accept=".cnv,.CNV,.n1r,.N1R"></label>
+<label>CTD cast (.cnv), VM-ADCP export (.csv), or navigation log (.N1R)<input id="file" type="file" accept=".cnv,.CNV,.n1r,.N1R,.csv"></label>
 <p id="status" role="status" class="muted">Choose a file to begin.</p>
 </section>
 <div id="result" hidden>
@@ -48,6 +50,19 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:.88rem}th,td
 <table><thead><tr><th scope="col">Previous fix</th><th scope="col">Next fix</th><th scope="col">Gap (s)</th></tr></thead><tbody id="gap-rows"></tbody></table>
 </section>
 </div>
+<section class="panel" id="analysis" hidden>
+<h2 id="analysis-title">CTD quality review</h2>
+<p id="analysis-help" class="muted"></p>
+<div class="controls">
+<label id="temp-label">Temperature disagreement (°C)<input id="temp-limit" type="number" value="0.05" min="0.001" step="any"></label>
+<label id="pressure-label">Pressure reversal (dbar)<input id="pressure-limit" type="number" value="0.5" min="0.001" step="any"></label>
+<label id="percent-label" hidden>Minimum percent-good (%)<input id="percent-limit" type="number" value="50" min="0" max="100" step="any"></label>
+<label id="error-label" hidden>Maximum absolute error velocity (m/s)<input id="error-limit" type="number" value="0.15" min="0" step="any"></label>
+<label id="ensemble-label" hidden>Profile time<select id="ensemble"></select></label>
+</div>
+<p id="analysis-summary" role="status"></p><button id="analysis-export" type="button">Export review CSV</button>
+<table><thead><tr><th scope="col">Record</th><th scope="col">Evidence</th><th scope="col">Review</th></tr></thead><tbody id="analysis-rows"></tbody></table>
+</section>
 </main>
 <script>
 'use strict';
@@ -282,7 +297,7 @@ async function loadFile(file) {
     if(request===version)get('status').textContent=error.message;
   }
 }
-get('file').addEventListener('change',event=>loadFile(event.target.files[0]));
+get('file').addEventListener('change',event=>openThesisFile(event.target.files[0]));
 get('series').addEventListener('change',drawProfile);
 get('threshold').addEventListener('input',drawTrack);
 get('export').addEventListener('click',()=>{
@@ -293,6 +308,160 @@ get('export').addEventListener('click',()=>{
   const link=document.createElement('a');link.href=url;link.download='gaia-blue-navigation-gaps.csv';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
+
+let reviewRows=[], reviewParameters='', reviewFile='', rawReview, imported, analysisVersion=0;
+function ctdReview(text,tempLimit,pressureLimit) {
+  const end=/^[ \t]*\*END\*[ \t]*\r?$/m.exec(text);
+  if(!end) throw Error('CNV header is missing *END*.');
+  const header=text.slice(0,end.index);
+  if(/^#\s*file_type\s*=\s*binary/im.test(header)) throw Error('Open an ASCII Sea-Bird CNV file.');
+  const names=[...header.matchAll(/^#\s*name\s+(\d+)\s*=\s*([^:\r\n]+):/gmi)];
+  const fields=new Map(names.map(([,index,name])=>[name.trim().toLowerCase(),Number(index)]));
+  const width=Math.max(...fields.values())+1;
+  if(!fields.has('prdm')) throw Error('The review requires Sea-Bird pressure (prDM) in dbar.');
+  const bad=numeric(/^#\s*bad_flag\s*=\s*(\S+)/im.exec(header)?.[1]);
+  const rows=[];
+  for(const [index,line] of text.slice(end.index+end[0].length).trimStart().split(/\r?\n/).entries()){
+    if(!line.trim())continue;
+    const values=line.trim().split(/\s+/).map(Number);
+    const value=key=>{const n=values[fields.get(key)];return Number.isFinite(n)&&n!==bad?n:null;};
+    const pressure=value('prdm'), t0=value('t090c'), t1=value('t190c'), flag=value('flag');
+    rows.push({id:index+1,pressure,t0,t1,flag,malformed:values.length!==width,issues:[]});
+  }
+  let deepest=-1, start=-1, previous=null, eligible=0;
+  const valid=r=>!r.malformed && r.pressure!==null && (!fields.has('flag') || r.flag===0);
+  for(const [i,row] of rows.entries()){
+    if(!valid(row))continue;
+    if(deepest<0||row.pressure>rows[deepest].pressure)deepest=i;
+  }
+  for(let i=0;i<=deepest;i++){
+    if(valid(rows[i])&&(start<0||rows[i].pressure<=rows[start].pressure))start=i;
+  }
+  for(const [i,r] of rows.entries()){
+    r.candidate=start>=0&&i>=start&&i<=deepest;
+    if(r.malformed)r.issues.push('Unexpected column count');
+    if(r.pressure===null)r.issues.push('Missing pressure');
+    if(fields.has('flag')&&r.flag!==0)r.issues.push(r.flag===null?'Missing input flag':'Input flag '+r.flag);
+    if(fields.has('t090c')&&r.t0===null)r.issues.push('Missing primary temperature');
+    if(fields.has('t190c')&&r.t1===null)r.issues.push('Missing secondary temperature');
+    r.delta=r.t0!==null&&r.t1!==null?Math.abs(r.t0-r.t1):null;
+    if(!valid(r)){previous=null;continue;}
+    if(r.delta!==null&&r.delta>tempLimit)r.issues.push('Temperature difference '+r.delta.toFixed(4)+' °C');
+    if(r.candidate){
+      eligible++;
+      if(previous!==null&&previous-r.pressure>pressureLimit)r.issues.push('Pressure fell '+(previous-r.pressure).toFixed(3)+' dbar');
+      previous=r.pressure;
+    }
+  }
+  return {rows,eligible,start:start>=0?rows[start].id:null,end:deepest>=0?rows[deepest].id:null,history:[...header.matchAll(/^#\s*((?:datcnv|alignctd|filter|loopedit|binavg|derive|celltm)[\w_]*)\s*=/gmi)].map(m=>m[1]).join('; ')};
+}
+function adcpImport(text){
+  const [signature,source,frame,motion,heading,...body]=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
+  if(signature!=='# GAIA-ADCP-1'||!source?.startsWith('# source=')||!source.slice(9).trim()
+    ||frame!=='# frame=earth'||!motion?.startsWith('# motion_correction=')||!motion.slice(20).trim())
+    throw Error('Use the GAIA-ADCP-1 export contract with documented earth frame and motion-correction provenance.');
+  const expected='utc,depth_m,east_m_s,north_m_s,percent_good,error_velocity_m_s';
+  if(heading!==expected)throw Error('The ADCP export columns do not match the GAIA-ADCP-1 contract.');
+  const seen=new Set(),rows=[];
+  for(const [i,line] of body.entries()){
+    if(!line.trim())continue;
+    const columns=line.split(','),[utc,depth,east,north,good,error]=columns;
+    const [z,u,v,pg,ev]=[depth,east,north,good,error].map(numeric);
+    const time=Date.parse(utc);
+    const input=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(utc)&&Number.isFinite(time);
+    const key=time+' '+z;
+    if(columns.length!==6||!input||![z,u,v].every(Number.isFinite)||z<0||seen.has(key)
+      ||(good!==''&&(!Number.isFinite(pg)||pg<0||pg>100))||(error!==''&&!Number.isFinite(ev)))throw Error('Invalid or duplicate ADCP row '+(i+6)+'.');
+    seen.add(key);
+    rows.push({id:i+1,utc:new Date(time).toISOString(),z,u,v,pg,ev,speed:Math.hypot(u,v),bearing:u===0&&v===0?null:(Math.atan2(u,v)*180/Math.PI+360)%360});
+  }
+  if(!rows.length)throw Error('No current bins were found.');
+  return {rows,source:source.slice(9),motion:motion.slice(20)};
+}
+function analysisTable(rows) {
+  const target=get('analysis-rows');target.replaceChildren();
+  for(const columns of rows){
+    const row=target.insertRow();
+    for(const text of columns)row.insertCell().textContent=text;
+  }
+}
+function refreshReview(){
+  const ctd=typeof rawReview==='string';
+  const limitA=get(ctd?'temp-limit':'percent-limit').valueAsNumber,limitB=get(ctd?'pressure-limit':'error-limit').valueAsNumber;
+  const valid=Number.isFinite(limitA)&&Number.isFinite(limitB)&&(ctd?limitA>0&&limitB>0:limitA>=0&&limitA<=100&&limitB>=0);
+  get('analysis-export').disabled=!valid;
+  if(!valid){get('analysis-summary').textContent='Enter valid screening thresholds.';analysisTable([]);return;}
+  if(ctd){
+    const result=ctdReview(rawReview,limitA,limitB), flagged=result.rows.filter(r=>r.issues.length);
+    get('analysis-summary').textContent=(result.start===null?'No candidate interval.':'Candidate downcast records '+result.start+'–'+result.end+' ('+result.eligible+' valid pressure scans).')+' '+flagged.length+' scans flagged; first 100 shown.';
+    reviewParameters='temperature_difference_C='+limitA+'; pressure_reversal_dbar='+limitB;
+    reviewRows=[['Source','Processing header','Screening parameters','Record','Candidate downcast','Pressure (dbar)','Primary temperature (C)','Secondary temperature (C)','Source flag','Screening findings'],...result.rows.map(r=>[reviewFile,result.history,reviewParameters,r.id,r.candidate?'yes':'no',r.pressure??'',r.t0??'',r.t1??'',r.flag??'',r.issues.join('; ')])];
+    analysisTable(flagged.slice(0,100).map(r=>[r.id,r.pressure===null?'Pressure unavailable':r.pressure+' dbar',r.issues.join('; ')]));
+  } else {
+    const rows=imported.rows.map(r=>{
+      const issues=[];
+      if(Number.isFinite(r.pg)&&r.pg<limitA)issues.push('Percent-good below threshold');
+      if(Number.isFinite(r.ev)&&Math.abs(r.ev)>limitB)issues.push('Error velocity above threshold');
+      return {...r,issues,state:issues.length?'Flagged':Number.isFinite(r.pg)&&Number.isFinite(r.ev)?'Within configured limits':'Incomplete diagnostics'};
+    });
+    const trace=rows.filter(r=>r.utc===get('ensemble').value).sort((a,b)=>a.z-b.z);
+    const flagged=rows.filter(r=>r.issues.length).length, incomplete=rows.filter(r=>r.state==='Incomplete diagnostics').length;
+    get('analysis-summary').textContent=rows.length+' section bins · '+flagged+' flagged · '+incomplete+' with incomplete diagnostics. First 100 bins of the selected profile shown.';
+    get('view-title').textContent='Current speed by depth';
+    draw(trace.length,i=>[trace[i].speed,trace[i].z],'Current speed (m/s)','Bin depth (m)',true);
+    get('plot-note').textContent='Speed from east and north components. Bearing is the direction toward which the current flows, clockwise from true north.';
+    analysisTable(trace.slice(0,100).map(r=>[r.z+' m',r.u+' east, '+r.v+' north m/s · '+(r.bearing===null?'bearing undefined':r.bearing.toFixed(1)+'°'),r.state+(r.issues.length?' · '+r.issues.join('; '):'')]));
+    reviewParameters='min_percent_good='+limitA+'; max_abs_error_m_s='+limitB;
+    reviewRows=[['File','Declared source','Declared motion correction','Screening parameters','UTC','Bin depth (m)','East (m/s)','North (m/s)','Speed (m/s)','Towards true (deg)','Percent-good','Error velocity (m/s)','Review','Evidence'],...rows.map(r=>[reviewFile,imported.source,imported.motion,reviewParameters,r.utc,r.z,r.u,r.v,r.speed,r.bearing??'',Number.isFinite(r.pg)?r.pg:'',Number.isFinite(r.ev)?r.ev:'',r.state,r.issues.join('; ')])];
+  }
+}
+async function openThesisFile(file){
+  const request=++analysisVersion;
+  get('analysis').hidden=true;
+  rawReview=undefined; imported=undefined;
+  if(!file||!/\.csv$/i.test(file.name)){
+    await loadFile(file);
+    if(request!==analysisVersion||get('result').hidden||!file||!/\.cnv$/i.test(file.name))return;
+    const text=await file.text();
+    if(request!==analysisVersion)return;
+    try{ctdReview(text,0.05,0.5);}catch(error){get('status').textContent='Opened. CTD review unavailable: '+error.message;return;}
+    rawReview=text;
+  } else {
+    ++version;
+    get('result').hidden=true;
+    get('status').textContent='Reading '+file.name+'…';
+    try{
+      const data=adcpImport(await file.text());
+      if(request!==analysisVersion)return;
+      imported=data;
+      get('series-control').hidden=true;get('gap-control').hidden=true;get('qc').hidden=true;
+      const picker=get('ensemble');picker.replaceChildren();
+      for(const date of [...new Set(data.rows.map(r=>r.utc))].sort()){
+        const option=document.createElement('option');option.value=date;option.textContent=date;picker.append(option);
+      }
+      metadata([['File',file.name],['Declared processing source',data.source],['Declared motion correction',data.motion],['Validation','Processing declarations are supplied by the importer and require independent verification.']]);
+      get('result').hidden=false;
+      get('status').textContent='Opened '+file.name;
+    } catch(error){if(request===analysisVersion)get('status').textContent=error.message;return;}
+  }
+  reviewFile=file.name;
+  const ctd=typeof rawReview==='string';
+  for(const id of ['temp-label','pressure-label'])get(id).hidden=!ctd;
+  for(const id of ['percent-label','error-label','ensemble-label'])get(id).hidden=ctd;
+  get('analysis-title').textContent=ctd?'CTD quality review':'VM-ADCP section review';
+  get('analysis-help').textContent=ctd?'Screening thresholds are analyst settings. The proposed downcast requires review.':'Thresholds screen the supplied diagnostics. Export provenance must be verified before reporting currents.';
+  get('analysis').hidden=false;
+  refreshReview();
+}
+for(const id of ['temp-limit','pressure-limit','percent-limit','error-limit','ensemble'])get(id).addEventListener('change',refreshReview);
+get('analysis-export').addEventListener('click',()=>{
+  const csv=reviewRows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='gaia-blue-review.csv';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
 </script>
 </body>
 </html>
