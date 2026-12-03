@@ -43,7 +43,12 @@ main{width:100%;max-width:none;padding:26px 26px 48px}.workhead{display:flex;ali
 <div class="file-actions"><label id="file-label"><span id="file-caption">Open CTD cast</span><input id="file" type="file" accept=".cnv"></label><button id="demo-file" type="button">Load demonstration</button></div>
 <p id="status" role="status" class="muted">Loading the demonstration…</p>
 </section>
-<section class="panel pressure-panel" id="pressure-panel" hidden aria-labelledby="pressure-title"><h2 id="pressure-title">Cast pressure and review interval</h2><p class="muted">The tinted band marks the proposed downcast. Select Inspect in the review table to locate a flagged scan.</p><svg id="pressure-chart" viewBox="0 0 660 182" role="img" aria-label="CTD pressure by scan sequence"></svg><p id="scan-detail" aria-live="polite"></p></section>
+<section class="panel pressure-panel" id="pressure-panel" hidden aria-labelledby="pressure-title"><h2 id="pressure-title">Cast pressure and review interval</h2><p class="muted">The tinted band marks the active review interval. Select Inspect in the review table to locate a flagged scan.</p><svg id="pressure-chart" viewBox="0 0 660 182" role="img" aria-label="CTD pressure by scan sequence"></svg><form id="cast-interval" class="controls" aria-label="Set downcast review interval">
+<label>First record <input id="cast-start" type="number" min="1" step="1" required></label>
+<label>Last record <input id="cast-end" type="number" min="1" step="1" required></label>
+<button type="submit">Apply interval</button><button type="button" id="cast-reset">Use proposed interval</button>
+</form>
+<p id="interval-status" role="status" class="muted"></p><p id="scan-detail" aria-live="polite"></p></section>
 <div id="result" hidden>
 <div class="grid">
 <section class="panel" aria-labelledby="view-title">
@@ -331,7 +336,7 @@ get('export').addEventListener('click',()=>{
 });
 
 let reviewRows=[], reviewParameters='', reviewFile='', rawReview, imported, analysisVersion=0;
-function ctdReview(text,tempLimit,pressureLimit) {
+function ctdReview(text,tempLimit,pressureLimit,interval) {
   const end=/^[ \t]*\*END\*[ \t]*\r?$/m.exec(text);
   if(!end) throw Error('CNV header is missing *END*.');
   const header=text.slice(0,end.index);
@@ -357,6 +362,11 @@ function ctdReview(text,tempLimit,pressureLimit) {
   }
   for(let i=0;i<=deepest;i++){
     if(valid(rows[i])&&(start<0||rows[i].pressure<=rows[start].pressure))start=i;
+  }
+  if(interval){
+    const first=rows.findIndex(row=>row.id===interval.start);
+    const last=rows.findIndex(row=>row.id===interval.end);
+    if(first>=0&&last>=first){start=first;deepest=last;}
   }
   for(const [i,r] of rows.entries()){
     r.candidate=start>=0&&i>=start&&i<=deepest;
@@ -461,10 +471,10 @@ function refreshReview(){
   get('analysis-export').disabled=!valid;
   if(!valid){get('analysis-summary').textContent='Enter valid screening thresholds.';analysisTable([]);return;}
   if(ctd){
-    const result=ctdReview(rawReview,limitA,limitB), flagged=result.rows.filter(r=>r.issues.length);
-    get('analysis-summary').textContent=(result.start===null?'No candidate interval.':'Candidate downcast records '+result.start+'–'+result.end+' ('+result.eligible+' valid pressure scans).')+' '+flagged.length+' scans flagged; first 100 shown.';
+    const result=ctdReview(rawReview,limitA,limitB,manualInterval), flagged=result.rows.filter(r=>r.issues.length);
+    get('analysis-summary').textContent=(result.start===null?'No candidate interval.':(manualInterval?'Reviewed interval records ':'Candidate downcast records ')+result.start+'–'+result.end+' ('+result.eligible+' valid pressure scans).')+' '+flagged.length+' scans flagged; first 100 shown.';
     reviewParameters='temperature_difference_C='+limitA+'; pressure_reversal_dbar='+limitB;
-    reviewRows=[['Source','Processing header','Screening parameters','Record','Candidate downcast','Pressure (dbar)','Primary temperature (C)','Secondary temperature (C)','Source flag','Screening findings'],...result.rows.map(r=>[reviewFile,result.history,reviewParameters,r.id,r.candidate?'yes':'no',r.pressure??'',r.t0??'',r.t1??'',r.flag??'',r.issues.join('; ')])];
+    reviewRows=[['Source','Processing header','Screening parameters','Record','Within interval','Interval source','Pressure (dbar)','Primary temperature (C)','Secondary temperature (C)','Source flag','Screening findings','Reviewer decision'],...result.rows.map(r=>[reviewFile,result.history,reviewParameters,r.id,r.candidate?'yes':'no',manualInterval?'manual':'candidate',r.pressure??'',r.t0??'',r.t1??'',r.flag??'',r.issues.join('; '),reviewDecisions.get(r.id)??''])];
     analysisTable(flagged.slice(0,100).map(r=>[r.id,r.pressure===null?'Pressure unavailable':r.pressure+' dbar',r.issues.join('; ')]));
     castDetail(result,flagged.slice(0,100));
   } else {
@@ -490,6 +500,7 @@ async function openThesisFile(file){
   const request=++analysisVersion;
   get('analysis').hidden=true;
   get('pressure-panel').hidden=true;
+  manualInterval=null;reviewDecisions.clear();
   get('section-view').hidden=true;
   rawReview=undefined; imported=undefined;
   if(!file||!/\.csv$/i.test(file.name)){
@@ -542,7 +553,8 @@ const workspaceInfo={
   adcp:['VM-ADCP currents','Inspect depth profiles, east and north currents, and bin quality.','Open ADCP export','.csv'],
   nav:['Vessel navigation','Inspect the vessel track and review gaps between position fixes.','Open navigation log','.n1r,.N1R']
 };
-let workspace='ctd', currentCast=null, activeScan=null;
+let workspace='ctd', currentCast=null, activeScan=null, manualInterval=null;
+const reviewDecisions=new Map();
 function makeDemo(mode){
   if(mode==='ctd'){
     const header=['# name 0 = scan: Scan','# name 1 = prDM: Pressure [dbar]','# name 2 = depSM: Depth [m]','# name 3 = t090C: Temperature [deg C]','# name 4 = t190C: Temperature, secondary [deg C]','# name 5 = sal00: Practical salinity','# name 6 = flag: Flag','# bad_flag = -9.99e-29','*END*'];
@@ -610,6 +622,9 @@ function pressureOverview(cast){
 function castDetail(result,flags){
   currentCast=result;
   get('pressure-panel').hidden=false;
+  get('cast-start').value=result.start??'';
+  get('cast-end').value=result.end??'';
+  get('interval-status').textContent=manualInterval?'Manual interval applied.':'Proposed interval. Review before export.';
   activeScan=null;
   get('scan-detail').textContent=flags.length?'Amber marks indicate screened records; display is thinned for large casts.':'No records meet the current screening settings.';
   pressureOverview(result);
@@ -625,8 +640,32 @@ function castDetail(result,flags){
       get('pressure-panel').scrollIntoView({block:'nearest'});
     });
     element.cells[0].append(' ',btn);
+    const decision=document.createElement('select');
+    decision.setAttribute('aria-label','Review decision for record '+row.id);
+    for(const label of ['Unreviewed','Keep','Exclude']){
+      const option=document.createElement('option');option.value=label;option.textContent=label;decision.append(option);
+    }
+    decision.value=reviewDecisions.get(row.id)??'Unreviewed';
+    decision.addEventListener('change',()=>{
+      if(decision.value==='Unreviewed')reviewDecisions.delete(row.id);else reviewDecisions.set(row.id,decision.value);
+      const exported=reviewRows.find(record=>record[3]===row.id);
+      if(exported)exported[exported.length-1]=reviewDecisions.get(row.id)??'';
+    });
+    element.cells[2].append(' ',decision);
   }
 }
+get('cast-interval').addEventListener('submit',event=>{
+  event.preventDefault();
+  const start=get('cast-start').valueAsNumber,end=get('cast-end').valueAsNumber;
+  const ids=new Set(currentCast?.rows.map(row=>row.id));
+  if(!ids.has(start)||!ids.has(end)||start>=end){
+    get('interval-status').textContent='Enter two existing record numbers, with the last record after the first.';
+    return;
+  }
+  manualInterval={start,end};
+  refreshReview();
+});
+get('cast-reset').addEventListener('click',()=>{manualInterval=null;refreshReview();});
 function selectWorkspace(mode){
   workspace=mode;
   const [name,purpose,caption,accept]=workspaceInfo[mode];
