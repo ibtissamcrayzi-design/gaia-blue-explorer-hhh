@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaia Blue Explorer · Thesis test version</title>
+<style>
+:root{color-scheme:dark;--bg:#081725;--panel:#10283a;--edge:#37576c;--text:#eef8ff;--muted:#adc6d6;--cyan:#83edf0;--amber:#ffd187}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.5 system-ui,sans-serif}
+main,header>div{max-width:1180px;margin:auto;padding:20px}header{border-bottom:1px solid var(--edge)}header>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0 0 10px}h1{font-size:clamp(1.7rem,5vw,2.4rem)}h2{font-size:1.15rem}.muted,small{color:var(--muted)}
+.panel{padding:18px;background:var(--panel);border:1px solid var(--edge);border-radius:12px;margin:16px 0}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}.grid .panel{margin:0}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+label{display:grid;gap:5px}input,select,button{font:inherit;max-width:100%;border:1px solid var(--edge);border-radius:7px;padding:8px;color:inherit;background:var(--bg)}
+button{cursor:pointer}button:not(:disabled):hover{border-color:var(--cyan)}button:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+svg{display:block;width:100%;height:auto;margin-top:12px}svg text{fill:var(--muted);font:13px system-ui}svg .trace{fill:none;stroke:var(--cyan);stroke-width:2;vector-effect:non-scaling-stroke}svg .axis{stroke:var(--edge);fill:none}
+table{width:100%;text-align:left;border-collapse:collapse;font-size:.88rem}th,td{padding:7px;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}dl{display:grid;gap:5px;margin:0}dt{color:var(--muted)}dd{margin:0 0 7px}.warning{color:var(--amber)}
+[hidden]{display:none!important}@media(max-width:720px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div><strong>Gaia Blue Explorer</strong><span class="muted">Thesis test version 0.1</span></div></header>
+<main>
+<h1>Survey data explorer</h1>
+<p class="muted">View Sea-Bird CTD casts and vessel navigation records. Files are read in this browser.</p>
+<section class="panel" aria-labelledby="open-title">
+<h2 id="open-title">Open a survey file</h2>
+<label>CTD profile (.cnv) or navigation log (.N1R)<input id="file" type="file" accept=".cnv,.CNV,.n1r,.N1R"></label>
+<p id="status" role="status" class="muted">Choose a file to begin.</p>
+</section>
+<div id="result" hidden>
+<div class="grid">
+<section class="panel" aria-labelledby="view-title">
+<h2 id="view-title"></h2>
+<div class="controls">
+<label id="series-control" hidden>Profile variable<select id="series"></select></label>
+<label id="gap-control" hidden>Flag gaps longer than (seconds)<input id="threshold" type="number" min="1" step="1" value="10"></label>
+</div>
+<svg id="plot" viewBox="0 0 660 400" role="img"></svg>
+<p id="plot-note" class="muted"></p>
+</section>
+<section class="panel"><h2>File summary</h2><dl id="metadata"></dl></section>
+</div>
+<section class="panel" id="qc" hidden>
+<h2>Navigation timestamp gaps</h2>
+<p id="gap-count" role="status"></p>
+<button id="export" type="button">Export gap findings as CSV</button>
+<table><thead><tr><th scope="col">Previous fix</th><th scope="col">Next fix</th><th scope="col">Gap (s)</th></tr></thead><tbody id="gap-rows"></tbody></table>
+</section>
+</div>
+</main>
+<script>
+'use strict';
+const numeric = value => value === undefined || value.trim() === '' ? NaN : Number(value);
+
+function parseCnv(text) {
+  const end = /^\s*\*END\*[ \t]*\r?$/m.exec(text);
+  if (!end) throw Error('This CNV file has no *END* header marker.');
+  const header = text.slice(0, end.index);
+  if (/^#\s*file_type\s*=\s*binary/im.test(header)) throw Error('This version accepts ASCII CNV files.');
+  const columns = [...header.matchAll(/^#\s*name\s+(\d+)\s*=\s*([^:\r\n]+):\s*([^\r\n]+)/gmi)]
+    .map(([, index, key, label]) => ({index:Number(index),key:key.trim(),label:label.trim()}));
+  const depth = columns.find(column => /^depSM$/i.test(column.key));
+  if (!depth) throw Error('The CNV header does not declare a depth column in meters (depSM).');
+  const series = columns.filter(column => /^(t[01]90c|sal\d+|c[01]s\/m|sbeox[01](ml\/l|v))$/i.test(column.key));
+  if (!series.length) throw Error('The CNV header has no supported profile variables.');
+  const missing = numeric(/^#\s*bad_flag\s*=\s*(\S+)/im.exec(header)?.[1]);
+  const start = /^#\s*start_time\s*=\s*(.+)$/im.exec(header)?.[1]?.trim();
+  const flag = columns.find(column => /^flag$/i.test(column.key));
+  const width = Math.max(...columns.map(column => column.index)) + 1;
+  let rejected = 0, flagged = 0;
+  const rows = [];
+  for (const line of text.slice(end.index + end[0].length).split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const values = line.trim().split(/\s+/).map(Number);
+    const depthValue = values[depth.index];
+    if (values.length !== width || !Number.isFinite(depthValue) || depthValue === missing) { rejected++; continue; }
+    if (flag && values[flag.index] !== 0) { flagged++; continue; }
+    rows.push({depth:depthValue, values:series.map(column => {
+      const value = values[column.index];
+      return Number.isFinite(value) && value !== missing ? value : null;
+    })});
+  }
+  if (!rows.length) throw Error('No unflagged CTD records with usable depth were found.');
+  return {type:'ctd',series,rows,rejected,flagged,start};
+}
+
+function coordinate(raw, hemisphere, latitude) {
+  if (!/^\d+(?:\.\d+)?$/.test(raw ?? '') || !(latitude ? /^[NS]$/ : /^[EW]$/).test(hemisphere ?? '')) return NaN;
+  const input = numeric(raw), degrees = Math.floor(input / 100), minutes = input % 100;
+  const magnitude = degrees + minutes / 60;
+  if (minutes >= 60 || magnitude > (latitude ? 90 : 180)) return NaN;
+  return magnitude * (/^[SW]$/.test(hemisphere) ? -1 : 1);
+}
+function seconds(raw) {
+  if (!/^\d{6}(?:\.\d+)?$/.test(raw ?? '')) return NaN;
+  const hour = Number(raw.slice(0,2)), minute = Number(raw.slice(2,4)), second = Number(raw.slice(4));
+  return hour < 24 && minute < 60 && second < 60 ? hour * 3600 + minute * 60 + second : NaN;
+}
+function utcDay(year,month,day) {
+  if (![year,month,day].every(Number.isInteger) || year < 1980 || year > 2099) return null;
+  const date = new Date(Date.UTC(year,month-1,day));
+  return date.getUTCMonth() === month-1 && date.getUTCDate() === day ? date.getTime() : null;
+}
+
+function parseN1r(text) {
+  let day = null, previousTime = null, relativeDay = 0, rejected = 0, irregular = 0, fixesWithoutDate = 0;
+  const fixes = [];
+  function setDay(value, time) {
+    if (value === null || !Number.isFinite(time)) return;
+    if (previousTime !== null && time - previousTime > 43200) value += 86400000;
+    if (day === null) {
+      for (const fix of fixes) fix.absolute = value + (fix.relativeDay - relativeDay) * 86400000 + fix.seconds * 1000;
+    }
+    day = value;
+  }
+  for (const line of text.split(/\r?\n/)) {
+    const sentence = /\$([A-Z]{2})(GGA|ZDA|RMC),([^*\r\n]+)(?:\*([0-9A-Fa-f]{2}))?\s*$/i.exec(line);
+    if (!sentence) continue;
+    const [, talker, kind, body, checksum] = sentence;
+    const fields = body.split(',');
+    const time = seconds(fields[0]);
+    if (checksum) {
+      const calculated = [...talker + kind + ',' + body].reduce((sum, character) => sum ^ character.charCodeAt(0),0);
+      if (calculated !== parseInt(checksum,16)) { if (kind === 'GGA') rejected++; continue; }
+    }
+    if (kind === 'ZDA') { setDay(utcDay(numeric(fields[3]),numeric(fields[2]),numeric(fields[1])),time); continue; }
+    if (kind === 'RMC') {
+      const date = fields[8] ?? '';
+      if (/^\d{6}$/.test(date)) {
+        const yr = Number(date.slice(4));
+        setDay(utcDay((yr >= 80 ? 1900 : 2000) + yr,Number(date.slice(2,4)),Number(date.slice(0,2))),time);
+      }
+      continue;
+    }
+    const lat = coordinate(fields[1],fields[2],true), lon = coordinate(fields[3],fields[4],false), quality = numeric(fields[5]);
+    if (![time,lat,lon].every(Number.isFinite) || !(quality > 0)) { rejected++; continue; }
+    if (previousTime !== null && previousTime - time > 43200) {
+      relativeDay++;
+      if (day !== null && fixes.at(-1)?.absolute !== null && day === Math.floor(fixes.at(-1).absolute / 86400000) * 86400000) day += 86400000;
+    }
+    const relative = relativeDay * 86400000 + time * 1000;
+    const absolute = day === null ? null : day + time * 1000;
+    if (fixes.length && (fixes.at(-1).absolute !== null && absolute !== null
+      ? absolute <= fixes.at(-1).absolute : relative <= fixes.at(-1).relative)) irregular++;
+    if (day === null) fixesWithoutDate++;
+    fixes.push({lat,lon,quality,seconds:time,relative,relativeDay,absolute});
+    previousTime = time;
+  }
+  if (!fixes.length) throw Error('No usable NMEA GGA position fixes were found.');
+  return {type:'nav',fixes,rejected,irregular,fixesWithoutDate};
+}
+function timestamp(fix) {
+  return fix.absolute === null
+    ? 'Day ' + (fix.relativeDay + 1) + ' ' + new Date(fix.seconds * 1000).toISOString().slice(11,23) + ' UTC'
+    : new Date(fix.absolute).toISOString();
+}
+function findGaps(fixes,threshold) {
+  const gaps = [];
+  for (let index = 1; index < fixes.length; index++) {
+    const previous = fixes[index-1], next = fixes[index];
+    const duration = (next.absolute !== null && previous.absolute !== null
+      ? next.absolute - previous.absolute : next.relative - previous.relative) / 1000;
+    if (duration > threshold) gaps.push({previous,next,duration});
+  }
+  return gaps;
+}
+function csvCell(value) {
+  let string = String(value);
+  if (typeof value === 'string' && /^\s*[=+@-]/.test(string)) string = "'" + string;
+  return '"' + string.replaceAll('"','""') + '"';
+}
+
+const get = id => document.getElementById(id);
+let dataset, filename, version = 0, gaps = [];
+const svgNS = 'http://www.w3.org/2000/svg';
+function svgElement(name,attrs,content) {
+  const node = document.createElementNS(svgNS,name);
+  for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+  if (content !== undefined) node.textContent = content;
+  get('plot').append(node);
+}
+function draw(count,point,xLabel,yLabel,depthDown,highlight) {
+  const plot = get('plot');
+  plot.replaceChildren();
+  plot.setAttribute('aria-label', yLabel + ' by ' + xLabel);
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  for (let i=0;i<count;i++) {
+    const p=point(i);
+    if (!p) continue;
+    minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);
+  }
+  if (!Number.isFinite(minX)) { svgElement('text',{x:45,y:48},'No valid measurements for this variable.'); return; }
+  if (minX===maxX) {minX-=.0001;maxX+=.0001;}
+  if (minY===maxY) {minY-=.0001;maxY+=.0001;}
+  const x = value => 85 + (value-minX)/(maxX-minX)*530;
+  const y = value => 24 + (depthDown ? (value-minY) : (maxY-value))/(maxY-minY)*306;
+  const fmt = value => Number(value.toPrecision(8)).toString();
+  for(let i=0;i<=4;i++) {
+    const xv=minX+(maxX-minX)*i/4, yv=minY+(maxY-minY)*i/4;
+    svgElement('path',{class:'axis',d:'M'+x(xv)+' 24v306M85 '+y(yv)+'h530'});
+    svgElement('text',{x:x(xv),y:350,'text-anchor':'middle'},fmt(xv));
+    svgElement('text',{x:78,y:y(yv)+4,'text-anchor':'end'},fmt(yv));
+  }
+  svgElement('text',{x:350,y:386,'text-anchor':'middle'},xLabel);
+  svgElement('text',{transform:'translate(18 177) rotate(-90)','text-anchor':'middle'},yLabel);
+  const step=Math.max(1,Math.ceil(count/12000));
+  let path='', connected=false, lastPoint=null;
+  for(let i=0;i<count;i++) {
+    const p=point(i);
+    if (!p) {connected=false; continue;}
+    if (i%step!==0 && i!==count-1) continue;
+    path+=(connected?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)+' ';
+    connected=true; lastPoint=p;
+  }
+  svgElement('path',{class:'trace',d:path});
+  if (lastPoint && !path.includes('L')) svgElement('circle',{cx:x(lastPoint[0]),cy:y(lastPoint[1]),r:3,fill:'var(--cyan)'});
+  for (const p of highlight ?? []) svgElement('circle',{cx:x(p[0]),cy:y(p[1]),r:4,fill:'var(--amber)'});
+}
+function metadata(values) {
+  const target=get('metadata');
+  target.replaceChildren();
+  for (const [key,value] of values) {
+    const term=document.createElement('dt'), description=document.createElement('dd');
+    term.textContent=key; description.textContent=value; target.append(term,description);
+  }
+}
+function drawProfile() {
+  const index=get('series').selectedIndex, column=dataset.series[index];
+  draw(dataset.rows.length,indexRow=>{
+    const row=dataset.rows[indexRow];
+    return row.values[index]===null?null:[row.values[index],row.depth];
+  },column.label,'Depth (m)',true);
+  get('plot-note').textContent='Acquisition order is preserved. Flagged rows and the header’s missing-value sentinel are skipped. Large plots are thinned for display.';
+}
+function drawTrack() {
+  const value=get('threshold').valueAsNumber, valid=Number.isInteger(value)&&value>=1;
+  gaps=valid?findGaps(dataset.fixes,value):[];
+  const table=get('gap-rows'); table.replaceChildren();
+  for (const gap of gaps.slice(0,100)) {
+    const row=table.insertRow();
+    for (const text of [timestamp(gap.previous),timestamp(gap.next),gap.duration.toFixed(3)]) row.insertCell().textContent=text;
+  }
+  get('gap-count').textContent=valid ? gaps.length+' gaps'+(gaps.length>100?' (first 100 shown)':'') : 'Enter a whole number of seconds of at least 1.';
+  get('export').disabled=!valid;
+  draw(dataset.fixes.length,index=>{
+    const fix=dataset.fixes[index];
+    return [fix.lon,fix.lat];
+  },'Longitude (°)','Latitude (°)',false,gaps.slice(0,100).map(gap=>[gap.next.lon,gap.next.lat]));
+  get('plot-note').textContent='Track in geographic degrees. Amber marks show where fixes resumed after a gap. Large tracks are thinned for display.';
+}
+async function loadFile(file) {
+  const request=++version;
+  get('result').hidden=true;
+  if (!file) { get('status').textContent='Choose a file to begin.'; return; }
+  get('status').textContent='Reading '+file.name+'…';
+  try {
+    if (!/\.(cnv|n1r)$/i.test(file.name)) throw Error('Choose a .cnv or .N1R file.');
+    const text=await file.text();
+    if (request!==version) return;
+    dataset=/\.cnv$/i.test(file.name)?parseCnv(text):parseN1r(text);
+    filename=file.name;
+    const ctd=dataset.type==='ctd';
+    get('series-control').hidden=!ctd;get('gap-control').hidden=ctd;get('qc').hidden=ctd;
+    get('view-title').textContent=ctd?'CTD depth profile':'Vessel track';
+    if (ctd) {
+      const select=get('series');select.replaceChildren();
+      for (const column of dataset.series) {
+        const option=document.createElement('option');option.textContent=column.label;select.append(option);
+      }
+      const preferred=dataset.series.findIndex(column=>/^t090c$/i.test(column.key));
+      if(preferred>=0)select.selectedIndex=preferred;
+      metadata([['File',filename],['Usable scans',dataset.rows.length],['Invalid rows',dataset.rejected],['Flagged rows skipped',dataset.flagged],['Start time as recorded',dataset.start??'Unavailable']]);
+      drawProfile();
+    } else {
+      metadata([['File',filename],['Valid fixes',dataset.fixes.length],['Rejected GGA records',dataset.rejected],['Duplicate or out-of-order transitions',dataset.irregular],['Time basis',dataset.fixes[0].absolute===null?'UTC time of day, relative days':'UTC from NMEA date records']]);
+      drawTrack();
+    }
+    get('result').hidden=false;
+    get('status').textContent='Opened '+filename;
+  } catch(error) {
+    if(request===version)get('status').textContent=error.message;
+  }
+}
+get('file').addEventListener('change',event=>loadFile(event.target.files[0]));
+get('series').addEventListener('change',drawProfile);
+get('threshold').addEventListener('input',drawTrack);
+get('export').addEventListener('click',()=>{
+  const header=['Source file','Check','Threshold (s)','Previous fix UTC','Next fix UTC','Gap (s)','Next latitude','Next longitude'];
+  const rows=gaps.map(gap=>[filename,'Navigation timestamp gap',get('threshold').valueAsNumber,timestamp(gap.previous),timestamp(gap.next),gap.duration,gap.next.lat,gap.next.lon]);
+  const csv=[header,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='gaia-blue-navigation-gaps.csv';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+</script>
+</body>
+</html>
