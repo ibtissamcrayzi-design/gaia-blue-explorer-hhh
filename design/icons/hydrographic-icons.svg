@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ctd-cast" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v5m-4 0h8v10H8zm2 10v3m4-3v3M5 8v10m-1-2 1 2 1-2M11 10h2m-2 3h2"/></g>
+  </symbol>
+  <symbol id="adcp-currents" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l2 3H7zm3 3v15" stroke-dasharray="0"/><path d="M3 9h6M7 7l2 2-2 2m7 2h7m-2-2 2 2-2 2M4 17h5m-3-2-2 2 2 2"/></g>
+  </symbol>
+  <symbol id="multibeam-swath" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12l-2 3H8zm6 3L3 17m9-10-4 12m4-12v13m0-13 4 12m-4-12 9 10"/><path d="M3 17q9 6 18 0"/></g>
+  </symbol>
+  <symbol id="singlebeam-sounding" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12l-2 3H8zm6 3v10m-3-3 3 3 3-3M3 21l5-2 6 2 7-2"/></g>
+  </symbol>
+  <symbol id="gnss-position" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m9 3 4 2-2 4-4-2zm-1 1L4 2 2 6l4 2m6-2 4 2 2-4-4-2M11 10q5 0 5 5m-3-5q6-1 6 5"/><path d="M4 17h16l-3 4H7z"/><circle cx="12" cy="15" r="1"/></g>
+  </symbol>
+  <symbol id="vessel-motion" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m5 11 13-3-2 6-7 2zm7-2-1-3 4-1 1 3M5 20q3-2 6 0t6 0m3-14v11m-2-9 2-2 2 2m-4 7 2 2 2-2"/></g>
+  </symbol>
+  <symbol id="crossline-check" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18m6-18v18m6-18v18" opacity=".55"/><path d="m3 17 18-11"/><circle cx="11" cy="12" r="2"/></g>
+  </symbol>
+  <symbol id="coverage-gap" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h6v14H3zm12 0h6v14h-6zM3 10h6m-6 4h6m6-4h6m-6 4h6"/><path d="M12 5v14" stroke-dasharray="1 3"/></g>
+  </symbol>
+  <symbol id="depth-disagreement" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 4 1 5-2 5 2 4-1m-18 8 4 1 5-2 5 2 4-1M12 8v6m-2-4 2-2 2 2m-4 2 2 2 2-2"/></g>
+  </symbol>
+  <symbol id="sound-speed-profile" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M8 5c1 3 7 3 7 6s-4 2-2 7M4 8h2m-2 4h2m-2 4h2"/><circle cx="15" cy="11" r="1"/></g>
+  </symbol>
+</svg>
