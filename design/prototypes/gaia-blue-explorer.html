@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaia Blue Explorer</title>
+<style>body{margin:0;padding:clamp(8px,2vw,24px);background:#06111c}#gaia-app{max-width:1450px;margin:auto}</style>
+</head>
+<body>
+<div id="gaia-app">
+<style>
+@scope (#gaia-app) {
+:scope{--ink:#eef7ff;--muted:#aac1d2;--bg:#081725;--panel:#102639;--edge:#2b475d;--cyan:#69e4e6;--amber:#ffd187;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:16px;overflow:hidden;font:14px/1.5 system-ui,sans-serif}
+*,*::before,*::after{box-sizing:border-box} h1,h2,p{margin:0}button,input,textarea,select{font:inherit;color:inherit}button,select,input[type="search"],textarea{border:1px solid var(--edge);border-radius:8px;background:var(--panel);padding:9px 12px}button:hover{border-color:var(--cyan)}button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}button[aria-current="page"],button[aria-pressed="true"]{background:#193d4e;color:var(--cyan);border-color:#376679}button.primary{background:var(--cyan);color:#082331;font-weight:650}small,.muted{color:var(--muted)}header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 20px;border-bottom:1px solid var(--edge)}.brand{font-weight:700;letter-spacing:.01em}.badge{color:var(--cyan);font-size:12px}main{display:grid;grid-template-columns:194px minmax(0,1fr)}nav{padding:13px;border-right:1px solid var(--edge);display:flex;flex-direction:column;gap:5px}nav button{display:flex;align-items:center;gap:8px;text-align:left;background:transparent;border-color:transparent}.nav-icon{width:20px;height:20px;flex:none;color:var(--cyan)}.workspace{min-width:0;padding:20px;display:grid;gap:16px}.heading{display:flex;align-items:start;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:clamp(23px,3vw,34px);line-height:1.15;margin-bottom:6px}h2{font-size:16px}.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:14px;align-items:start}.panel,.metric{border:1px solid var(--edge);border-radius:12px;background:var(--panel);padding:14px;min-width:0}.panel>*+*{margin-top:11px}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.metric strong{display:block;color:var(--cyan);font-size:22px}.controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.controls label{display:flex;gap:6px;align-items:center}input[type=checkbox]{accent-color:var(--cyan)}.map,.chart{display:block;width:100%;height:auto}.queue{display:grid;gap:7px}.queue button{text-align:left}.warning{color:var(--amber)}textarea,input[type=search]{width:100%}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:7px 4px;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}th{color:var(--muted);font-weight:500}output{display:block;color:var(--cyan)}a{color:var(--cyan)}@media(max-width:820px){main{grid-template-columns:155px minmax(0,1fr)}.grid{grid-template-columns:1fr}}@media(max-width:570px){main{display:block}nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-right:0;border-bottom:1px solid var(--edge)}nav button{min-height:44px}.workspace{padding:13px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="gb-ctd-cast" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v5m-4 0h8v10H8zm2 10v3m4-3v3M5 8v10m-1-2 1 2 1-2M11 10h2m-2 3h2"/></g></symbol><symbol id="gb-adcp-currents" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l2 3H7zm3 3v15" stroke-dasharray="0"/><path d="M3 9h6M7 7l2 2-2 2m7 2h7m-2-2 2 2-2 2M4 17h5m-3-2-2 2 2 2"/></g></symbol><symbol id="gb-multibeam-swath" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12l-2 3H8zm6 3L3 17m9-10-4 12m4-12v13m0-13 4 12m-4-12 9 10"/><path d="M3 17q9 6 18 0"/></g></symbol><symbol id="gb-singlebeam-sounding" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12l-2 3H8zm6 3v10m-3-3 3 3 3-3M3 21l5-2 6 2 7-2"/></g></symbol><symbol id="gb-gnss-position" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m9 3 4 2-2 4-4-2zm-1 1L4 2 2 6l4 2m6-2 4 2 2-4-4-2M11 10q5 0 5 5m-3-5q6-1 6 5"/><path d="M4 17h16l-3 4H7z"/><circle cx="12" cy="15" r="1"/></g></symbol><symbol id="gb-vessel-motion" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m5 11 13-3-2 6-7 2zm7-2-1-3 4-1 1 3M5 20q3-2 6 0t6 0m3-14v11m-2-9 2-2 2 2m-4 7 2 2 2-2"/></g></symbol><symbol id="gb-crossline-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18m6-18v18m6-18v18" opacity=".55"/><path d="m3 17 18-11"/><circle cx="11" cy="12" r="2"/></g></symbol><symbol id="gb-coverage-gap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h6v14H3zm12 0h6v14h-6zM3 10h6m-6 4h6m6-4h6m-6 4h6"/><path d="M12 5v14" stroke-dasharray="1 3"/></g></symbol><symbol id="gb-depth-disagreement" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 4 1 5-2 5 2 4-1m-18 8 4 1 5-2 5 2 4-1M12 8v6m-2-4 2-2 2 2m-4 2 2 2 2-2"/></g></symbol><symbol id="gb-sound-speed-profile" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M8 5c1 3 7 3 7 6s-4 2-2 7M4 8h2m-2 4h2m-2 4h2"/><circle cx="15" cy="11" r="1"/></g></symbol></defs></svg>
+<header><div class="brand">Gaia Blue Explorer</div><div class="badge">R/V Gaia Blu · Demo survey</div></header>
+<main><nav aria-label="Survey workspaces"></nav><div class="workspace" id="gb-workspace"></div></main>
+<script>
+(() => {
+const root = document.getElementById('gaia-app');
+const nav = root.querySelector('nav');
+const work = root.querySelector('#gb-workspace');
+const pages = [
+ ['overview','Overview','Survey progress and findings that need review.',''],
+ ['map','Survey Map','Inspect coverage, survey lines, stations and QC findings.','multibeam-swath'],
+ ['ctd','CTD & Water Masses','Compare temperature, salinity and sound speed by cast.','ctd-cast'],
+ ['adcp','ADCP Currents','Inspect current speed through the water column.','adcp-currents'],
+ ['depth','Bathymetry','Compare depth profiles from adjacent passes.','singlebeam-sounding'],
+ ['qc','Survey Quality','Review coverage and crossline findings.','crossline-check'],
+ ['motion','Motion & GNSS','Check vessel motion and positioning during acquisition.','vessel-motion'],
+ ['insights','Hydrographic Intelligence','Review possible explanations alongside the supporting evidence.','sound-speed-profile'],
+ ['reports','Reports','Summarize your review decisions and export the demo register.','']
+];
+const findings = {
+ gap:{name:'Coverage gap', observed:'A 14 m unsurveyed strip between lines L-04 and L-05.', evidence:'MBES coverage footprints · 08:42 UTC', next:'Check whether an infill line is required.',x:235,y:155},
+ depth:{name:'Depth disagreement', observed:'A 0.8 m difference at crossline X-01.', evidence:'Overlap profiles L-06 and X-01 · CTD-02 nearby', next:'Compare vessel motion and the sound-speed profile before assigning a cause.',x:326,y:232}
+};
+const selections={ctd:'CTD-02',adcp:'Section A',depth:'L-06',motion:'Roll'};
+const frames={
+ ctd:{options:['CTD-02','CTD-03'], title:'Sound-speed profile',x:'Sound speed (m/s)',y:'Depth (m)',data:[[11,72,131,166,153,140],[20,83,147,178,171,153]],range:'1,496–1,534 m/s · 0–300 m',rows:[['CTD-02','08:18 UTC','300 m'],['CTD-03','09:01 UTC','280 m']]},
+ adcp:{options:['Section A','Section B'],title:'Current speed by depth',x:'Speed (m/s)',y:'Depth (m)',data:[[27,51,82,113,99,77],[48,79,106,131,113,93]],range:'0.0–0.6 m/s · 0–150 m',rows:[['Section A','08:15–08:40 UTC','0.42 m/s'],['Section B','08:42–09:06 UTC','0.51 m/s']]},
+ depth:{options:['L-06','X-01'],title:'Along-line depth',x:'Distance (m)',y:'Depth (m)',data:[[30,44,65,112,107,135],[33,51,71,124,111,138]],range:'0–250 m along line · 40–70 m depth',rows:[['L-06','Multibeam','Main line'],['X-01','Multibeam','Crossline']]},
+ motion:{options:['Roll','Pitch','Heave'],title:'Motion time series',x:'Time (UTC)',y:'Amplitude',data:[[65,93,76,111,68,95],[93,75,105,86,79,98],[86,100,86,108,89,95]],range:'08:40–08:45 UTC',rows:[['GNSS fix','RTK fixed','Demo event window'],['Sampling','10 Hz','Motion record']]}
+};
+let page='overview', selected='gap';const notes=new Map(), reviewed=new Map();
+const layers={coverage:true,lines:true,stations:true,findings:true};
+const icon=id=>id?'<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#gb-'+id+'"/></svg>':'';
+const table=(heads,rows)=>'<table><thead><tr>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+function map(){
+ const f=findings[selected];
+ return '<svg class="map" viewBox="0 0 480 315" role="img" aria-label="Schematic multibeam survey with two quality findings"><rect width="480" height="315" rx="8" fill="#0b3145"/><path d="M0 0h143l-33 42-49 14 9 35L0 145Z" fill="#3c6059"/><g stroke="#2c5368" fill="none"><path d="M0 77h480m-480 78h480m-480 78h480M120 0v315m120-315v315m120-315v315"/></g><g data-layer="coverage" fill="#3cb8be" fill-opacity=".29" stroke="#78e0e4"><path d="m97 105 85-24 64 192-85 25Z"/><path d="m205 74 119-35 65 192-119 35Z"/></g><g data-layer="lines" stroke="#a9eff6" stroke-dasharray="5 5" fill="none"><path d="m140 94 64 192M238 65l64 192M286 50l65 192"/></g><g data-layer="stations" fill="#a0eaff"><circle cx="110" cy="214" r="5"/><circle cx="373" cy="122" r="5"/></g><g data-layer="findings" fill="#ffd187"><path d="m235 147 8 8-8 8-8-8Zm91 77 8 8-8 8-8-8Z"/><circle cx="'+f.x+'" cy="'+f.y+'" r="15" fill="none" stroke="#ffd187" stroke-width="2"/></g><text x="440" y="29" fill="#eef7ff" font-size="15">↑ N</text></svg>';
+}
+function queue(){return '<div class="queue">'+Object.entries(findings).map(([id,f])=>'<button type="button" data-finding="'+id+'" aria-pressed="'+(selected===id)+'">'+(reviewed.has(id)?'✓ ': '')+f.name+'</button>').join('')+'</div>'}
+function evidence(){const f=findings[selected];return '<h2>Finding evidence</h2><p class="warning">'+f.name+'</p><p>'+f.observed+'</p><p class="muted">'+f.evidence+'</p><p>'+f.next+'</p><label for="gb-note">Review note</label><textarea rows="3" id="gb-note"></textarea><button type="button" class="primary" data-save>Mark reviewed</button><output role="status">'+(reviewed.has(selected)?'Reviewed in this demo session.':'')+'</output>'}
+function chart(key){
+ const spec=frames[key], index=spec.options.indexOf(selections[key]), profile=key==='ctd'||key==='adcp';
+ const coords=spec.data[index].map((v,i)=>profile?[48+v*1.77,34+i*29]:[48+i*65,28+v*.9]);
+ const name=spec.title+' for '+selections[key];
+ return '<svg class="chart" viewBox="0 0 410 221" role="img" aria-label="'+name+'"><g stroke="#365268" fill="none"><path d="M44 22v164h342M44 60h342M44 100h342M44 140h342"/></g><polyline fill="none" stroke="#69e4e6" stroke-width="3" points="'+coords.map(p=>p.join(',')).join(' ')+'"/><g fill="#eef7ff">'+coords.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="3"/>').join('')+'<text x="211" y="210" text-anchor="middle" font-size="13">'+spec.x+'</text><text x="15" y="108" transform="rotate(-90 15 108)" text-anchor="middle" font-size="13">'+spec.y+'</text></g></svg>';
+}
+function content(){
+ if(page==='overview')return '<div class="metrics"><div class="metric"><small>Survey lines</small><strong>12</strong></div><div class="metric"><small>CTD casts</small><strong>3</strong></div><div class="metric"><small>Findings to review</small><strong>'+(2-reviewed.size)+'</strong></div></div><div class="grid"><section class="panel"><h2>Survey footprint</h2>'+map()+'</section><section class="panel"><h2>Review queue</h2>'+queue()+'<button type="button" class="primary" data-page="map">Open Survey Map</button></section></div>';
+ if(page==='map'||page==='qc')return '<div class="grid"><section class="panel"><h2>'+(page==='map'?'Survey footprint':'Review queue')+'</h2>'+(page==='map'?'<div class="controls">'+Object.entries({coverage:'MBES swaths',lines:'Survey lines',stations:'CTD stations',findings:'QC markers'}).map(([k,v])=>'<label><input type="checkbox" data-toggle="'+k+'" '+(layers[k]?'checked':'')+'> '+v+'</label>').join('')+'</div>'+map():'')+queue()+'</section><section class="panel">'+evidence()+'</section></div>';
+ if(frames[page]){const spec=frames[page];return '<div class="grid"><section class="panel"><div class="controls"><label>Record <select data-record>'+spec.options.map(x=>'<option '+(x===selections[page]?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div><h2>'+spec.title+'</h2>'+chart(page)+'<small>'+spec.range+'</small></section><section class="panel"><h2>Survey records</h2>'+table(['Record','Detail','Value'],spec.rows)+'</section></div>'}
+ if(page==='insights')return '<div class="grid"><section class="panel"><h2>Findings to investigate</h2>'+queue()+'</section><section class="panel"><h2>Evidence to compare</h2><p>'+findings[selected].evidence+'</p><p>'+findings[selected].next+'</p><button type="button" class="primary" data-page="qc">Open quality review</button></section></div>';
+ return '<section class="panel"><h2>Findings register</h2>'+table(['Finding','Review status'],Object.entries(findings).map(([id,f])=>[f.name,reviewed.has(id)?'Reviewed':'Open']))+'<button type="button" class="primary" data-export>Download CSV</button><output role="status"></output></section>';
+}
+function render(focus){
+ for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',button.dataset.page===page?'page':'false');
+ const item=pages.find(([id])=>id===page);
+ work.innerHTML='<div class="heading"><div><h1 tabindex="-1">'+item[1]+'</h1><p class="muted">'+item[2]+'</p></div></div>'+content();
+ for(const group of work.querySelectorAll('[data-layer]'))group.style.display=page==='map'&&!layers[group.dataset.layer]?'none':'';
+ const note=work.querySelector('#gb-note');if(note)note.value=notes.get(selected)??'';
+ if(focus)work.querySelector(focus)?.focus();
+}
+nav.innerHTML=pages.map(([id,label,,,])=>{const symbol=pages.find(item=>item[0]===id)[3];return '<button type="button" data-page="'+id+'">'+icon(symbol)+label+'</button>'}).join('');
+root.addEventListener('click',event=>{
+ const button=event.target.closest('button');
+ if(!button)return;
+ if(button.dataset.page){page=button.dataset.page;render('h1');return}
+ if(button.dataset.finding){selected=button.dataset.finding;if(page==='overview')page='map';render('[data-finding="'+selected+'"]');return}
+ if(button.hasAttribute('data-save')){reviewed.set(selected,notes.get(selected)??'');render('[data-save]');return}
+ if(button.hasAttribute('data-export')){
+  const cell=value=>'"'+value.replaceAll('"','""')+'"';
+  const lines=Object.entries(findings).map(([id,f])=>[f.name,reviewed.has(id)?'Reviewed':'Open',reviewed.get(id)??''].map(cell).join(','));
+  const url=URL.createObjectURL(new Blob([['Finding,Status,Note',...lines].join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='gaia-blue-findings.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  work.querySelector('output').textContent='CSV export requested.';
+ }
+});
+root.addEventListener('input',event=>{if(event.target.id==='gb-note') notes.set(selected,event.target.value)});
+root.addEventListener('change',event=>{
+ const target=event.target;
+ if(target.dataset.toggle){layers[target.dataset.toggle]=target.checked;work.querySelector('[data-layer="'+target.dataset.toggle+'"]').style.display=target.checked?'':'none'}
+ if(target.hasAttribute('data-record')){selections[page]=target.value;render('[data-record]')}
+});
+render();
+})();
+</script>
+</div>
+</body>
+</html>
