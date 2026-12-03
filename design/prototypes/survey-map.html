@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Survey Map · Gaia Blue Explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1c2b;color:#eaf5fb;font:15px system-ui,sans-serif}header,section,aside{padding:20px}header{border-bottom:1px solid #335268;display:flex;justify-content:space-between;align-items:center;gap:12px}h1,h2,h3,p{margin:0 0 12px}header h1{margin:0;font-size:21px}small,.muted{color:#aac9db}main{display:grid;grid-template-columns:230px minmax(0,1fr) 300px;min-height:75vh}aside{background:#10283a}aside h2{font-size:17px}label{display:flex;gap:9px;align-items:center;margin:14px 0}input{accent-color:#6ce4f2}button,textarea{font:inherit;border:1px solid #597b8e;border-radius:6px;color:inherit;background:#18384c;padding:8px 11px}button:hover{background:#265470}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #8ff4ff;outline-offset:3px}.primary{background:#7bebf5;color:#092332;font-weight:650}.primary:hover{background:#abf6fc}.finding{width:100%;text-align:left;margin-bottom:8px}.finding[aria-pressed=true]{border:2px solid #ffd08a}.map{width:100%;height:auto;display:block;background:#0b283b;border:1px solid #486a7c;border-radius:8px}.legend{margin-top:11px;display:flex;gap:20px;flex-wrap:wrap;font-size:13px}.coverage{color:#7be4e9}.flag{color:#ffd08a}textarea{width:100%;margin-bottom:9px}dl{margin:12px 0}dt{color:#aac9db}dd{margin:2px 0 10px}#status{margin-top:12px}@media(max-width:980px){main{grid-template-columns:195px 1fr}#evidence{grid-column:1/-1}}@media(max-width:660px){main{display:block}header{align-items:flex-start;flex-direction:column}}
+</style>
+<header><h1>Gaia Blue Explorer</h1><span class="muted">Synthetic survey · UI prototype</span></header>
+<main>
+<aside aria-label="Map controls">
+<h2>Layers</h2>
+<label><input type="checkbox" data-layer="swaths" checked> Multibeam coverage</label>
+<label><input type="checkbox" data-layer="lines" checked> Survey lines</label>
+<label><input type="checkbox" data-layer="casts" checked> CTD stations</label>
+<label><input type="checkbox" data-layer="markers" checked> QC findings</label>
+<h2>Review queue</h2>
+<button class="finding" data-finding="gap" aria-pressed="true">QC-01 · Coverage gap</button>
+<button class="finding" data-finding="depth" aria-pressed="false">QC-02 · Depth disagreement</button>
+</aside>
+<section aria-labelledby="map-title">
+<h2 id="map-title">Survey Map</h2>
+<p class="muted">Select a finding to locate it on the map and inspect its evidence.</p>
+<svg class="map" viewBox="0 0 620 450" role="img" aria-labelledby="map-desc">
+<title id="map-desc">Schematic survey with two swaths, three survey lines, two CTD stations, and two quality-control findings</title>
+<defs><pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M38 0H0V38" fill="none" stroke="#22465c"/></pattern></defs>
+<rect width="620" height="450" fill="url(#grid)"/>
+<path d="M0 0H186L156 44 108 68 123 99 84 135 61 183 0 218Z" fill="#284c49" stroke="#647d67" stroke-width="2"/>
+<g id="swaths" fill="#43b8bf" fill-opacity=".26" stroke="#7be4e9"><path d="m177 111 97-25 79 269-98 25Z"/><path d="m300 80 136-34 79 269-136 34Z"/></g>
+<g id="lines" stroke="#a9eff6" stroke-dasharray="6 4" stroke-width="2"><path d="m226 99 79 268m27-294 79 268m-5-286 79 268"/></g>
+<g id="casts" fill="#8de5fa" stroke="#10283a" stroke-width="3"><circle cx="159" cy="215" r="7"/><circle cx="495" cy="130" r="7"/></g>
+<g id="markers" fill="#ffd08a" stroke="#081928" stroke-width="2"><path d="m327 204 10 10-10 10-10-10Z"/><path d="m430 256 10 10-10 10-10-10Z"/><circle id="selected-marker" cx="327" cy="214" r="17" stroke="#ffd08a" fill="none"/></g>
+<text x="575" y="38" fill="#eaf5fb" font-size="16">↑ N</text>
+</svg>
+<div class="legend"><span class="coverage">▰ MBES coverage</span><span>╌ Survey line</span><span>● CTD station</span><span class="flag">◆ QC finding</span></div>
+</section>
+<aside id="evidence" aria-labelledby="evidence-heading">
+<h2 id="evidence-heading">Finding evidence</h2>
+<p id="finding-title" class="flag" aria-live="polite"></p>
+<dl><dt>Observed</dt><dd id="observed"></dd><dt>Evidence</dt><dd id="source"></dd><dt>Suggested check</dt><dd id="action"></dd></dl>
+<label for="note">Review note</label>
+<textarea id="note" rows="3" placeholder="Record your decision"></textarea>
+<button id="save" class="primary">Mark reviewed</button>
+<p id="status" role="status" class="muted"></p>
+</aside>
+</main>
+<script>
+const findings = {
+  gap: {title:'QC-01 · Coverage gap', observed:'A 14 m unsurveyed strip between lines L-04 and L-05.', source:'MBES coverage grid and neighboring line footprints.', action:'Check whether an infill line is required.', x:327, y:214},
+  depth: {title:'QC-02 · Depth disagreement', observed:'A 0.8 m difference at the overlap of L-06 and crossline X-01.', source:'Overlapping MBES profiles. The nearest CTD cast is CTD-02.', action:'Compare motion and sound-speed records before assigning a cause.', x:430, y:266}
+};
+let selected = 'gap';
+const reviews = new Map();
+const drafts = new Map();
+const byId = id => document.getElementById(id);
+const buttons = [...document.querySelectorAll('[data-finding]')];
+function showFinding() {
+  const finding = findings[selected];
+  byId('finding-title').textContent = finding.title;
+  for (const field of ['observed', 'source', 'action']) byId(field).textContent = finding[field];
+  byId('selected-marker').setAttribute('cx', finding.x);
+  byId('selected-marker').setAttribute('cy', finding.y);
+  byId('note').value = drafts.get(selected) ?? '';
+  byId('status').textContent = reviews.has(selected) ? 'Reviewed in this demo session.' : '';
+  for (const button of buttons) {
+    const key = button.dataset.finding;
+    button.setAttribute('aria-pressed', String(key === selected));
+    button.textContent = findings[key].title + (reviews.has(key) ? ' · Reviewed' : '');
+  }
+}
+for (const button of buttons) button.addEventListener('click', () => {
+  selected = button.dataset.finding;
+  showFinding();
+});
+for (const toggle of document.querySelectorAll('[data-layer]')) {
+  toggle.addEventListener('change', () => {
+    byId(toggle.dataset.layer).style.display = toggle.checked ? '' : 'none';
+  });
+}
+byId('note').addEventListener('input', event => drafts.set(selected, event.target.value));
+byId('save').addEventListener('click', () => {
+  reviews.set(selected, byId('note').value);
+  showFinding();
+});
+showFinding();
+</script>
+</html>
